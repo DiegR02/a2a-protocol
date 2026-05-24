@@ -1,0 +1,15 @@
+{
+  "example_agent": {
+    "name": "Example Agent",
+    "description": "Minimal A2A agent used as a starting point for new projects.",
+    "version": "0.1.0",
+    "port": 9010,
+    "skills": [
+      {
+        "id": "echo_example",
+        "name": "Echo Example",
+        "description": "Receives a text message and returns a structured JSON response."
+      }
+    ]
+  }
+}
