@@ -1,0 +1,10 @@
+.env
+.venv/
+__pycache__/
+*.py[cod]
+
+.agents/
+.run-logs/
+*.log
+
+agents/workspace/
