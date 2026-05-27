@@ -1,13 +1,21 @@
 import asyncio
 import json
+import os
+import sys
+from pathlib import Path
 
 import httpx
+from dotenv import load_dotenv
 from a2a.helpers import new_text_message
 from a2a.types.a2a_pb2 import Role, SendMessageRequest
 from google.protobuf.json_format import MessageToDict
 
 
-ORCHESTRATOR_URL = "http://127.0.0.1:9004/"
+AGENTS_ROOT = Path(__file__).resolve().parents[1]
+load_dotenv(AGENTS_ROOT / ".env")
+
+ORCHESTRATOR_URL = os.getenv("ORCHESTRATOR_URL", "http://127.0.0.1:9004").rstrip("/") + "/"
+DEFAULT_INSTRUCTION = "Analiza mis repositorios de GitHub"
 
 
 def extract_text(response: dict) -> str:
@@ -20,9 +28,10 @@ def extract_text(response: dict) -> str:
 
 
 async def main() -> None:
+    instruction = " ".join(sys.argv[1:]).strip() or DEFAULT_INSTRUCTION
     request = SendMessageRequest(
         message=new_text_message(
-            "Analiza mis repositorios de GitHub",
+            instruction,
             role=Role.ROLE_USER,
         )
     )

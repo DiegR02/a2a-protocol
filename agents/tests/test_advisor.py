@@ -5,6 +5,46 @@ from agents.runtime.advisor.agent import build_advisor_payload
 
 class AdvisorTests(unittest.TestCase):
 
+    def test_skips_repo_without_readme_or_metadata_actions(self):
+        orchestrated = {
+            "scanner": [
+                {
+                    "name": "complete-repo",
+                    "full_name": "owner/complete-repo",
+                    "html_url": "https://github.com/owner/complete-repo",
+                    "clone_url": "https://github.com/owner/complete-repo.git",
+                    "default_branch": "main",
+                    "language": "Python",
+                    "days_since_update": 5,
+                    "has_description": True,
+                    "has_topics": True,
+                    "has_readme": True,
+                    "is_archived": False,
+                }
+            ],
+            "classifier": [
+                {
+                    "name": "complete-repo",
+                    "category": "template",
+                    "recommendations": [],
+                }
+            ],
+            "planner": [
+                {
+                    "name": "complete-repo",
+                    "category": "template",
+                    "priority": "low",
+                    "actions": [],
+                    "reason": "No immediate action required.",
+                }
+            ],
+        }
+
+        result = build_advisor_payload(orchestrated)
+
+        self.assertEqual(result["updates"], [])
+        self.assertEqual(result["skipped"][0]["repo"], "complete-repo")
+
     def test_builds_workspace_proposal_with_clone_url(self):
         orchestrated = {
             "scanner": [

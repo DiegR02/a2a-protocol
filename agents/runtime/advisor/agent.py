@@ -63,12 +63,23 @@ def build_advisor_payload(orchestrated: dict[str, Any]) -> dict[str, Any]:
     }
 
     updates = []
+    skipped = []
     for planned in orchestrated.get("planner", []):
         name = planned.get("name")
         scanner = scanner_by_name.get(name, {})
         if is_profile_repository(name, scanner.get("full_name")):
+            skipped.append(_skip_decision(name, "Profile repository is excluded."))
             continue
         classified = classifier_by_name.get(name, {})
+        if not _advisor_should_run(planned, standards):
+            skipped.append(
+                _skip_decision(
+                    name,
+                    "No README, description or topics action is required.",
+                    planned,
+                )
+            )
+            continue
         scanner = {**scanner, "evidence": classified.get("evidence", {})}
         updates.append(_fallback_repo_proposal(scanner, classified, planned, standards))
 
@@ -79,6 +90,7 @@ def build_advisor_payload(orchestrated: dict[str, Any]) -> dict[str, Any]:
         "standards": standards,
         "portfolio_context": portfolio_context,
         "updates": updates,
+        "skipped": skipped,
     }
 
 
@@ -127,6 +139,33 @@ async def build_model_advisor_payload(orchestrated: dict[str, Any]) -> dict[str,
         "llm_error_count": len(errors),
         "llm_errors": errors,
         "updates": normalized,
+        "skipped": fallback.get("skipped", []),
+    }
+
+
+def _advisor_should_run(planned: dict[str, Any], standards: dict[str, Any]) -> bool:
+    actions = {str(action) for action in planned.get("actions", [])}
+    policy = standards.get("change_policy", {})
+    if policy.get("skip_when_actions_empty", True) and not actions:
+        return False
+    allowed = set(
+        policy.get(
+            "advisor_runs_only_for_actions",
+            ["add_readme", "add_description", "add_topics"],
+        )
+    )
+    return bool(actions & allowed)
+
+
+def _skip_decision(
+    repo: str | None,
+    reason: str,
+    planned: dict[str, Any] | None = None,
+) -> dict[str, Any]:
+    return {
+        "repo": repo,
+        "reason": reason,
+        "actions": list((planned or {}).get("actions", [])),
     }
 
 

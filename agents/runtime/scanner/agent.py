@@ -35,10 +35,10 @@ class GitHubScannerExecutor(AgentExecutor):
 
         token = os.getenv('GITHUB_TOKEN')
         username = os.getenv('GITHUB_USERNAME')
-        if not token or not username:
-            raise ValueError('GITHUB_TOKEN and GITHUB_USERNAME must be set')
+        if not username:
+            raise ValueError('GITHUB_USERNAME must be set')
 
-        g = Github(token)
+        g = Github(token) if token else Github()
         user = g.get_user(username)
         repos = user.get_repos(type='owner')
 

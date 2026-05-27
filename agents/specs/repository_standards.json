@@ -39,6 +39,15 @@
     "minimum_topics": 3,
     "maximum_topics": 10
   },
+  "change_policy": {
+    "advisor_runs_only_for_actions": [
+      "add_readme",
+      "add_description",
+      "add_topics"
+    ],
+    "skip_when_actions_empty": true,
+    "rewrite_existing_readme_without_readme_action": false
+  },
   "safety": {
     "rename_requires_explicit_approval": true,
     "metadata_update_requires_approval": true,

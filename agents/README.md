@@ -21,6 +21,10 @@ The system can:
 - Create professional `feature/...` branches.
 - Commit and push reviewable branch changes.
 
+The advisor only prepares changes for repositories whose plan includes missing
+README, missing description or missing topics actions. Repositories that already
+have those basics are reported as skipped instead of being rewritten.
+
 By default, it does not:
 
 - Open pull requests.
@@ -42,7 +46,7 @@ The project currently runs eight local A2A agents:
 | Evidence | `9008` | Reads repository evidence from files, manifests and README content. |
 | Classifier | `9002` | Adds category and recommendations. |
 | Planner | `9003` | Converts recommendations into prioritized actions. |
-| Orchestrator | `9004` | Runs scanner, evidence, classifier and planner in sequence. |
+| Orchestrator | `9004` | Interprets the requested goal and routes work through the needed agents. |
 | Advisor | `9005` | Generates final repository presentation updates using Bedrock when configured. |
 | Workspace Worker | `9006` | Applies final README changes to local feature branches. |
 | Publisher | `9007` | Publishes approved README, metadata and rename changes when enabled. |
@@ -87,11 +91,16 @@ Edit:
 agents\.env
 ```
 
-Minimum required values:
+Minimum required value for public repository scans:
+
+```env
+GITHUB_USERNAME=your_github_username
+```
+
+Recommended values:
 
 ```env
 GITHUB_TOKEN=your_github_token
-GITHUB_USERNAME=your_github_username
 EXCLUDE_PROFILE_REPOSITORY=true
 TARGET_REPOSITORIES=
 
@@ -100,9 +109,14 @@ AWS_REGION=eu-north-1
 BEDROCK_MODEL_ID=eu.anthropic.claude-sonnet-4-6
 ```
 
+`GITHUB_TOKEN` is optional for public repositories, but recommended for private
+repositories and to avoid unauthenticated GitHub API rate limits.
+
 `TARGET_REPOSITORIES` is optional. Leave it empty to scan all public owner
-repositories, excluding the profile README repository when
-`EXCLUDE_PROFILE_REPOSITORY=true`.
+repositories visible to the configured credentials, excluding the profile README
+repository when `EXCLUDE_PROFILE_REPOSITORY=true`.
+If it is set, every value must match an existing repository name or full
+`owner/name`; otherwise the scanner can correctly return zero repositories.
 
 To run the pipeline against only one repository:
 
@@ -133,6 +147,20 @@ CLEANUP_BRANCH_PREFIX=feature/repository-refresh
 PUBLISH_UPDATE_METADATA=true
 PUBLISH_RENAME_REPOSITORIES=true
 ```
+
+Optional local LLM intent routing:
+
+```env
+ORCHESTRATOR_INTENT_BACKEND=ollama
+OLLAMA_HOST=http://127.0.0.1:11434
+OLLAMA_MODEL=qwen3:8b
+OLLAMA_TIMEOUT_SECONDS=120
+```
+
+When this is not configured, the orchestrator uses deterministic rules. The
+local model is only used to translate natural-language instructions into a
+validated internal intent; the orchestrator still applies the execution plan and
+safety gates.
 
 ### 2. Install Dependencies
 
@@ -202,6 +230,17 @@ Use this to verify the agents without writing repository changes:
 ```powershell
 .\agents\.venv\Scripts\python.exe .\agents\clients\test_client.py
 ```
+
+You can also pass a natural-language instruction to exercise orchestrator
+routing:
+
+```powershell
+.\agents\.venv\Scripts\python.exe .\agents\clients\test_client.py "Solo dime que repos estan abandonados, sin preparar cambios ni publicar"
+```
+
+With `ORCHESTRATOR_INTENT_BACKEND=ollama`, the orchestrator asks the local model
+to translate that instruction into a validated internal intent before selecting
+which agents to call.
 
 ### 6. Run Full Pipeline
 
@@ -331,11 +370,22 @@ If `llm_used` is false, verify:
 - `BEDROCK_MODEL_ID`
 - Bedrock model access in that region
 
+If Bedrock returns `Invalid API Key format`, the value in
+`AWS_BEARER_TOKEN_BEDROCK` is not a valid Bedrock API key for bearer-token auth.
+The advisor will keep using deterministic fallback updates until that value is
+fixed.
+
 For `eu-north-1`, this project currently uses:
 
 ```env
 BEDROCK_MODEL_ID=eu.anthropic.claude-sonnet-4-6
 ```
+
+### Scanner Returns Zero Repositories
+
+Check `TARGET_REPOSITORIES` in `agents\.env`. Leave it empty to scan all
+repositories, or set it to exact repository names/full names that exist for
+`GITHUB_USERNAME`.
 
 ### Ports Already In Use
 
